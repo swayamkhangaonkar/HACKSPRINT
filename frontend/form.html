@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HackPortal — Team Registration</title>
+  <meta name="description" content="Register your hackathon team, select your problem statement, and submit."/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <style>
+    /* ── Layout ──────────────────────────────────────────── */
+    .page {
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Topbar ──────────────────────────────────────────── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 40px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5,8,22,0.6);
+      backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .topbar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+    .topbar-logo-icon {
+      width: 34px; height: 34px;
+      background: var(--gradient);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+
+    .topbar-user {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 16px 6px 8px;
+    }
+    .user-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--gradient);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .user-info { font-size: 0.85rem; }
+    .user-name { font-weight: 600; }
+    .user-sem  { font-size: 0.72rem; color: var(--text-muted); }
+
+    .btn-logout {
+      background: transparent;
+      border: 1px solid rgba(244,63,94,0.4);
+      color: #fda4af;
+      font-size: 0.82rem;
+      padding: 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: var(--font-heading);
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-logout:hover { background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.6); }
+
+    /* ── Main Content ────────────────────────────────────── */
+    .main-content {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    .page-header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .page-header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(139,92,246,0.12);
+      border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #c4b5fd;
+      margin-bottom: 16px;
+    }
+    .page-title { margin-bottom: 10px; }
+    .page-desc  { color: var(--text-secondary); font-size: 0.95rem; }
+
+    /* ── Form Card ───────────────────────────────────────── */
+    .form-card {
+      padding: 32px 36px;
+      margin-bottom: 24px;
+    }
+
+    /* ── PS Dropdown Row ─────────────────────────────────── */
+    .ps-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ps-row select { flex: 1; }
+
+    #ps-slot-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      min-width: 120px;
+      justify-content: center;
+      transition: all 0.3s;
+    }
+
+    /* ── Submit Button Area ──────────────────────────────── */
+    .submit-area {
+      background: rgba(139,92,246,0.06);
+      border: 1px solid rgba(139,92,246,0.2);
+      border-radius: var(--radius);
+      padding: 28px 36px;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .submit-area h3 { margin-bottom: 6px; }
+    .submit-area p  { color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 20px; }
+
+    #btn-submit {
+      padding: 14px 48px;
+      font-size: 1rem;
+    }
+
+    /* ── Success Screen ──────────────────────────────────── */
+    #success-screen {
+      display: none;
+      text-align: center;
+      padding: 60px 40px;
+    }
+    .success-icon {
+      font-size: 4rem;
+      margin-bottom: 20px;
+      animation: bounceIn 0.6s ease;
+    }
+    @keyframes bounceIn {
+      0%   { transform: scale(0); }
+      60%  { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    .success-title { margin-bottom: 10px; }
+    .success-desc  { color: var(--text-secondary); max-width: 400px; margin: 0 auto 28px; }
+    .success-detail {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 20px 28px;
+      display: inline-block;
+      text-align: left;
+      min-width: 280px;
+      margin-bottom: 28px;
+    }
+    .success-detail div { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+    .success-detail div:last-child { border: none; }
+    .success-detail span { color: var(--text-muted); font-size: 0.78rem; display: block; }
+
+    /* ── Loading Overlay ─────────────────────────────────── */
+    #loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(5,8,22,0.8);
+      backdrop-filter: blur(8px);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 999;
+    }
+    .loading-spinner {
+      width: 48px; height: 48px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: var(--accent-1);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 20px;
+    }
+    #loading-overlay p { color: var(--text-secondary); font-size: 0.9rem; }
+
+    @media (max-width: 600px) {
+      .topbar { padding: 14px 20px; }
+      .main-content { padding: 24px 16px 60px; }
+      .form-card { padding: 24px 20px; }
+      .submit-area { padding: 24px 20px; }
+      .ps-row { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<!-- Loading Overlay (shown while checking auth) -->
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <p>Loading your session…</p>
+</div>
+
+<div class="page" id="main-page" style="display:none;">
+
+  <!-- ── Topbar ───────────────────────────────────────── -->
+  <nav class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">🏆</div>
+      HackPortal
+    </div>
+    <div class="topbar-user">
+      <div class="user-pill">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="topbar-name">—</div>
+          <div class="user-sem"  id="topbar-sem">—</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="handleLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="main-content">
+
+    <!-- ── Page Header ─────────────────────────────── -->
+    <div class="page-header">
+      <div class="page-header-badge">📋 Team Registration</div>
+      <h1 class="page-title gradient-text">Register Your Team</h1>
+      <p class="page-desc">Fill in your team details carefully. Each PS accepts a maximum of 7 teams.</p>
+    </div>
+
+    <!-- ══════════════════════════════════════════════ -->
+    <!-- REGISTRATION FORM                              -->
+    <!-- ══════════════════════════════════════════════ -->
+    <div id="registration-form">
+
+      <!-- ── Section 1: Team Details ─────────────── -->
+      <div class="form-card glass">
+        <div class="section-title">
+          <div class="section-icon icon-purple">🏷️</div>
+          Team Details
+        </div>
+
+        <div class="form-group">
+          <label for="team-name">Team Name</label>
+          <input type="text" id="team-name" placeholder="e.g. Team Phoenix"/>
+        </div>
+
+        <div class="form-group">
+          <label for="ps-select">Problem Statement</label>
+          <div class="ps-row">
+            <select id="ps-select" onchange="onPsChange()">
+              <option value="" disabled selected>Loading problem statements…</option>
+            </select>
+            <div id="ps-slot-info">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Section 2: Leader Details ──────────── -->
+      <div class="form-card glass">
+        <div class="section-title">
+          <div class="section-icon icon-pink">👑</div>
+          Leader Details
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="leader-name">Full Name</label>
+            <input type="text" id="leader-name" placeholder="Leader's full name"/>
+          </div>
+          <div class="form-group">
+            <label for="leader-usn">USN</label>
+            <input type="text" id="leader-usn" placeholder="e.g. 1XX22CS001"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="leader-email">Email Address</label>
+          <input type="email" id="leader-email" placeholder="leader@email.com"/>
+        </div>
+        <div class="form-group">
+          <label>Gender</label>
+          <div class="gender-group">
+            <div class="gender-option">
+              <input type="radio" id="gender-male" name="leader-gender" value="Male"/>
+              <label for="gender-male">♂ Male</label>
+            </div>
+            <div class="gender-option">
+              <input type="radio" id="gender-female" name="leader-gender" value="Female"/>
+              <label for="gender-female">♀ Female</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Section 3: Members ──────────────────── -->
+      <div class="form-card glass">
+        <div class="section-title">
+          <div class="section-icon icon-blue">👥</div>
+          Team Members
+          <span class="text-muted text-sm" style="margin-left:auto; font-weight:400;">Members 2–6 (add 2 to 5 members)</span>
+        </div>
+
+        <div id="members-container">
+          <!-- Dynamically generated member cards -->
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:4px;">
+          <button class="btn btn-outline" id="btn-add-member" onclick="addMember()" style="flex:1;">
+            ＋ Add Member
+          </button>
+          <button class="btn btn-outline" id="btn-remove-member" onclick="removeMember()" style="flex:1;" disabled>
+            － Remove Last
+          </button>
+        </div>
+        <p class="text-muted text-sm mt-8" id="member-count-note">0 members added (need at least 2, max 5)</p>
+      </div>
+
+      <!-- ── Submit ──────────────────────────────── -->
+      <div class="submit-area glass">
+        <h3>Ready to Register? 🚀</h3>
+        <p>Double-check all details before submitting. Registrations cannot be changed after submission.</p>
+        <button class="btn btn-primary" id="btn-submit" onclick="handleSubmit()">
+          Submit Registration
+        </button>
+      </div>
+
+    </div><!-- /registration-form -->
+
+    <!-- ── Success Screen ──────────────────────── -->
+    <div id="success-screen" class="glass-strong">
+      <div class="success-icon">🎉</div>
+      <h2 class="success-title gradient-text">Registration Successful!</h2>
+      <p class="success-desc">Your team has been registered. Check your email for confirmation details.</p>
+      <div class="success-detail" id="success-detail"></div>
+      <p class="text-muted text-sm">You will be contacted with further instructions. Good luck! 🍀</p>
+    </div>
+
+  </div>
+</div>
+
+<script src="js/form.js"></script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HackPortal — Team Registration</title>
+  <meta name="description" content="College Hackathon Team Registration — sign up, select a problem statement, register your team."/>
+  <link rel="stylesheet" href="css/style.css"/>
+
+  <!-- Firebase SDK (v9 compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<!-- ── Toast Container ──────────────────────────────────── -->
+<div id="toast-root"></div>
+
+<!-- ── Loading Screen ───────────────────────────────────── -->
+<div id="loading-screen">
+  <div class="big-spin"></div>
+  <p class="tmuted" style="font-size:.9rem;">Loading HackPortal…</p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     VIEW 1 — AUTH (Login / Signup)
+═══════════════════════════════════════════════════════════ -->
+<div class="view" id="view-auth">
+
+  <!-- Left Background (replaces hero text) -->
+  <div class="auth-hero" style="background: url('back.png') center/cover no-repeat;">
+    <!-- Empty, just shows the background image -->
+  </div>
+
+  <!-- Right Auth Panel -->
+  <div class="auth-panel">
+    <div class="auth-card glass-strong">
+
+      <!-- Logo -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px;">
+        <div class="logo-ico">🏆</div>
+        <span style="font-family:var(--ff-h);font-weight:800;font-size:1.1rem;">HackPortal</span>
+      </div>
+
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login"  onclick="switchTab('login')">Login</button>
+        <button class="auth-tab"        id="tab-signup" onclick="switchTab('signup')">Sign Up</button>
+      </div>
+
+      <!-- Login Form -->
+      <div class="auth-form active" id="form-login">
+        <div class="form-ttl">Welcome back 👋</div>
+        <div class="form-sub">Sign in to your HackPortal account</div>
+
+        <button class="btn btn-ghost btn-full mt8" onclick="doGoogleAuth()">
+          <img src="https://www.google.com/favicon.ico" alt="Google" style="width:16px; height:16px; margin-right:8px;"/>
+          Continue with Google
+        </button>
+
+        <div style="display:flex; align-items:center; gap:10px; margin:20px 0;">
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+          <span class="tmuted tsm">OR</span>
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+        </div>
+
+        <div class="fg">
+          <label for="l-email">Email Address</label>
+          <input type="email" id="l-email" placeholder="yourname@email.com" autocomplete="email"/>
+        </div>
+        <div class="fg">
+          <label for="l-pass">Password</label>
+          <input type="password" id="l-pass" placeholder="Your password" autocomplete="current-password"/>
+        </div>
+        <button class="btn btn-primary btn-full mt8" id="btn-login" onclick="doLogin()">Sign In</button>
+        <p class="tc tsm tmuted mt16">No account? <span class="link" onclick="switchTab('signup')">Create one →</span></p>
+      </div>
+
+      <!-- Signup Form -->
+      <div class="auth-form" id="form-signup">
+        <div class="form-ttl">Create account ✨</div>
+        <div class="form-sub">Join the hackathon — fill in your details</div>
+
+        <button class="btn btn-ghost btn-full mt8" onclick="doGoogleAuth()">
+          <img src="https://www.google.com/favicon.ico" alt="Google" style="width:16px; height:16px; margin-right:8px;"/>
+          Continue with Google
+        </button>
+
+        <div style="display:flex; align-items:center; gap:10px; margin:20px 0;">
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+          <span class="tmuted tsm">OR</span>
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+        </div>
+
+        <div class="fg">
+          <label for="s-name">Full Name</label>
+          <input type="text" id="s-name" placeholder="Your full name"/>
+        </div>
+        <div class="fg">
+          <label for="s-email">Email Address</label>
+          <input type="email" id="s-email" placeholder="yourname@email.com" autocomplete="email"/>
+        </div>
+        <div class="fg">
+          <label for="s-pass">Password</label>
+          <input type="password" id="s-pass" placeholder="Min. 6 characters" autocomplete="new-password"/>
+        </div>
+        <div class="fg">
+          <label for="s-sem">Semester</label>
+          <select id="s-sem">
+            <option value="" disabled selected>Select your semester</option>
+            <option value="4th">4th Semester</option>
+            <option value="6th">6th Semester</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-full mt8" id="btn-signup" onclick="doSignup()">Create Account</button>
+        <p class="tc tsm tmuted mt16">Already registered? <span class="link" onclick="switchTab('login')">Sign in →</span></p>
+      </div>
+
+    </div>
+  </div>
+</div><!-- /view-auth -->
+
+
+<!-- ══════════════════════════════════════════════════════════
+     VIEW 2 — REGISTRATION FORM
+═══════════════════════════════════════════════════════════ -->
+<div class="view" id="view-form">
+
+  <!-- Topbar -->
+  <nav class="topbar">
+    <div class="topbar-logo">
+      <div class="logo-ico">🏆</div>
+      HackPortal
+    </div>
+    <div class="topbar-right">
+      <div class="user-pill">
+        <div class="u-avatar" id="u-avatar">?</div>
+        <div>
+          <div class="u-name" id="u-name">—</div>
+          <div class="u-sem"  id="u-sem">—</div>
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="doLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="form-main">
+
+    <!-- Page Header -->
+    <div class="page-hdr">
+      <div class="page-badge">📋 Team Registration</div>
+      <h1 style="margin-bottom:8px;" class="grad-text">Register Your Team</h1>
+      <p class="tmuted">Fill in your team details carefully. Each PS accepts a maximum of 7 teams.</p>
+    </div>
+
+    <!-- ── Section 1: Team Details ──────────────────── -->
+    <div class="card-block glass">
+      <div class="sec-head">
+        <div class="sec-ico ico-purple">🏷️</div>
+        Team Details
+      </div>
+      <div class="fg">
+        <label for="f-team">Team Name</label>
+        <input type="text" id="f-team" placeholder="e.g. Team Phoenix"/>
+      </div>
+      <div class="fg">
+        <label for="f-ps">Problem Statement</label>
+        <div class="ps-row">
+          <select id="f-ps" onchange="onPsChange()">
+            <option value="" disabled selected>Loading problem statements…</option>
+          </select>
+          <div id="ps-slot-pill">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Section 2: Leader ────────────────────────── -->
+    <div class="card-block glass">
+      <div class="sec-head">
+        <div class="sec-ico ico-pink">👑</div>
+        Leader Details
+      </div>
+      <div class="g2">
+        <div class="fg">
+          <label for="f-lname">Full Name</label>
+          <input type="text" id="f-lname" placeholder="Leader's full name"/>
+        </div>
+        <div class="fg">
+          <label for="f-lusn">USN</label>
+          <input type="text" id="f-lusn" placeholder="e.g. 1XX22CS001"/>
+        </div>
+      </div>
+      <div class="fg">
+        <label for="f-lemail">Email Address</label>
+        <input type="email" id="f-lemail" placeholder="leader@email.com"/>
+      </div>
+      <div class="fg">
+        <label>Gender</label>
+        <div class="gender-row">
+          <div class="gender-opt">
+            <input type="radio" id="g-male" name="lgender" value="Male"/>
+            <label for="g-male">♂ Male</label>
+          </div>
+          <div class="gender-opt">
+            <input type="radio" id="g-female" name="lgender" value="Female"/>
+            <label for="g-female">♀ Female</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Section 3: Members ───────────────────────── -->
+    <div class="card-block glass">
+      <div class="sec-head">
+        <div class="sec-ico ico-blue">👥</div>
+        Team Members
+        <span class="tmuted tsm" style="margin-left:auto;font-weight:400;">Add 2 to 5 members</span>
+      </div>
+      <div id="members-wrap"></div>
+      <div style="display:flex;gap:10px;margin-top:4px;">
+        <button class="btn btn-ghost" id="btn-add" onclick="addMember()" style="flex:1;">＋ Add Member</button>
+        <button class="btn btn-ghost" id="btn-rem" onclick="remMember()" style="flex:1;" disabled>－ Remove Last</button>
+      </div>
+      <p class="tmuted tsm mt8" id="m-note">0 members added (need at least 2, max 5)</p>
+    </div>
+
+    <!-- ── Submit ───────────────────────────────────── -->
+    <div class="submit-zone">
+      <h3>Ready to Register? 🚀</h3>
+      <p>Double-check all details — registrations cannot be changed after submission.</p>
+      <button class="btn btn-primary" id="btn-submit" onclick="doSubmit()" style="padding:13px 44px;font-size:1rem;">
+        Submit Registration
+      </button>
+    </div>
+
+  </div>
+</div><!-- /view-form -->
+
+
+<!-- ══════════════════════════════════════════════════════════
+     VIEW 3 — SUCCESS
+═══════════════════════════════════════════════════════════ -->
+<div class="view" id="view-success" style="align-items:center;justify-content:center;padding:80px 24px;">
+  <div class="success-card glass-strong">
+    <div class="success-ico">🎉</div>
+    <h2 style="margin-bottom:8px;" class="grad-text">Registration Successful!</h2>
+    <p class="tmuted" style="margin-bottom:4px;">Your team has been registered. Good luck! 🍀</p>
+    <div class="success-detail" id="s-detail"></div>
+    <p class="tmuted tsm">You'll be contacted with further instructions.</p>
+    <button class="btn btn-ghost mt16" onclick="doLogout()">Sign Out</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     GOOGLE AUTH SEMESTER MODAL
+═══════════════════════════════════════════════════════════ -->
+<div id="google-sem-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.8); backdrop-filter:blur(8px); align-items:center; justify-content:center;">
+  <div class="glass-strong" style="padding:32px; max-width:400px; width:100%; text-align:center;">
+    <div style="font-size:2rem; margin-bottom:12px;">🎓</div>
+    <h3 style="margin-bottom:8px;">One last step!</h3>
+    <p class="tmuted tsm" style="margin-bottom:20px;">Please select your semester to continue.</p>
+    
+    <div class="fg" style="text-align:left;">
+      <select id="g-sem">
+        <option value="" disabled selected>Select your semester</option>
+        <option value="4th">4th Semester</option>
+        <option value="6th">6th Semester</option>
+      </select>
+    </div>
+    
+    <button class="btn btn-primary btn-full mt8" id="btn-gsem" onclick="finishGoogleAuth()">Continue</button>
+  </div>
+</div>
+
+<script src="js/firebase-config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
